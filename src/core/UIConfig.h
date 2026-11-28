@@ -19,6 +19,10 @@ struct UIConfig {
     // Window state (future)
     bool pinned = false;            // Window always on top
 
+    // Running-apps dropdown (App Overrides / Excluded Apps / TSF Apps):
+    // false = exe names only (default), true = icon + display name + exe.
+    bool appPickerShowIcons = false;
+
     // Default constructor
     UIConfig() = default;
 };

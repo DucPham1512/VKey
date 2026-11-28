@@ -381,6 +381,35 @@ pinned = true
     EXPECT_TRUE(config->pinned);
 }
 
+TEST_F(ConfigManagerTest, UIConfig_AppPickerShowIcons_DefaultsOff) {
+    WriteTestConfig(R"(
+[ui]
+pinned = true
+)");
+
+    auto config = ConfigManager::LoadUIConfig(testConfigPath_);
+    ASSERT_TRUE(config.has_value());
+    EXPECT_FALSE(config->appPickerShowIcons);
+}
+
+TEST_F(ConfigManagerTest, UIConfig_AppPickerShowIcons_RoundTrip) {
+    UIConfig uiConfig;
+    uiConfig.backgroundOpacity = 70;
+    uiConfig.appPickerShowIcons = true;
+    ASSERT_TRUE(ConfigManager::SaveUIConfig(testConfigPath_, uiConfig));
+
+    auto loaded = ConfigManager::LoadUIConfig(testConfigPath_);
+    ASSERT_TRUE(loaded.has_value());
+    EXPECT_TRUE(loaded->appPickerShowIcons);
+    EXPECT_EQ(loaded->backgroundOpacity, 70);
+
+    loaded->appPickerShowIcons = false;
+    ASSERT_TRUE(ConfigManager::SaveUIConfig(testConfigPath_, *loaded));
+    auto reloaded = ConfigManager::LoadUIConfig(testConfigPath_);
+    ASSERT_TRUE(reloaded.has_value());
+    EXPECT_FALSE(reloaded->appPickerShowIcons);
+}
+
 TEST_F(ConfigManagerTest, LoadUIConfig_MissingFile) {
     auto config = ConfigManager::LoadUIConfig(L"nonexistent_config.toml");
     EXPECT_FALSE(config.has_value());

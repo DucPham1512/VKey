@@ -1651,7 +1651,10 @@ void SettingsDialog::saveToToml() {
 }
 
 void SettingsDialog::saveUISettings() {
-    UIConfig uiConfig;
+    // Start from the file: SaveUIConfig rewrites the whole [ui] table, and other
+    // processes own some of its fields (e.g. appPickerShowIcons, set by the
+    // app-picker subdialogs). A default-constructed UIConfig would reset them.
+    UIConfig uiConfig = ConfigManager::LoadUIConfigOrDefault();
     uiConfig.showAdvanced = isExpanded_;
     uiConfig.backgroundOpacity = backgroundOpacity_;
     uiConfig.pinned = isPinned_;

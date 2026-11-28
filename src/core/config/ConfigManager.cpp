@@ -585,6 +585,7 @@ std::optional<UIConfig> ConfigManager::LoadUIConfig(const std::wstring& path) {
                 (*ui)["background_opacity"].value_or(80)
             );
             config.pinned = (*ui)["pinned"].value_or(false);
+            config.appPickerShowIcons = (*ui)["app_picker_show_icons"].value_or(false);
         }
 
         return config;
@@ -603,6 +604,7 @@ bool ConfigManager::SaveUIConfig(const std::wstring& path, const UIConfig& confi
         ui.insert_or_assign("show_advanced", config.showAdvanced);
         ui.insert_or_assign("background_opacity", static_cast<int64_t>(config.backgroundOpacity));
         ui.insert_or_assign("pinned", config.pinned);
+        ui.insert_or_assign("app_picker_show_icons", config.appPickerShowIcons);
         tbl.insert_or_assign("ui", std::move(ui));
 
         return WriteToml(utf8Path, tbl);

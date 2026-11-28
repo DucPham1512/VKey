@@ -131,10 +131,86 @@ function createRunningAppsDropdown(options) {
     var triggerAction = options.triggerAction;
 
     // State
-    var runningApps = [];
+    var runningApps = [];          // normalized: { exe, name, icon }
     var runningAppsLoaded = false;
+    var runningAppsHaveDetails = false;  // true when C++ sent names + icons
     var highlightedIndex = -1;
     var skipNextFocus = false;
+
+    // View mode lives on <body data-app-picker-view="exe|icons"> (set by C++ from config)
+    function getView() {
+        return document.body.getAttribute("data-app-picker-view") === "icons" ? "icons" : "exe";
+    }
+
+    // C++ sends plain exe strings (exe view) or { exe, name, icon } objects (icon view)
+    function normalizeApp(app) {
+        if (typeof app === "string") {
+            return { exe: app, name: "", icon: "" };
+        }
+        return {
+            exe: String(app.exe || ""),
+            name: String(app.name || ""),
+            icon: String(app.icon || "")
+        };
+    }
+
+    function appMatches(app, lowerQuery, view) {
+        if (lowerQuery === "") return true;
+        if (app.exe.toLowerCase().indexOf(lowerQuery) !== -1) return true;
+        return view === "icons" && app.name.toLowerCase().indexOf(lowerQuery) !== -1;
+    }
+
+    function buildItem(app, view) {
+        var item = document.createElement("div");
+        item.className = "dropdown-item";
+        item.setAttribute("data-app", app.exe);
+
+        if (view !== "icons") {
+            item.textContent = app.exe;
+            return item;
+        }
+
+        item.classList.add("with-icon");
+        item.setAttribute("title", app.exe);
+
+        var icon = document.createElement("img");
+        icon.className = "dropdown-item-icon";
+        if (app.icon) icon.setAttribute("src", app.icon);
+        item.appendChild(icon);
+
+        // Two lines: display name, then the exe (the value that gets saved)
+        var text = document.createElement("div");
+        text.className = "dropdown-item-text";
+
+        var name = document.createElement("div");
+        name.className = "dropdown-item-name";
+        name.textContent = app.name || app.exe;
+        text.appendChild(name);
+
+        var exe = document.createElement("div");
+        exe.className = "dropdown-item-exe";
+        exe.textContent = app.exe;
+        text.appendChild(exe);
+
+        item.appendChild(text);
+        return item;
+    }
+
+    // Switch exe <-> icon view; C++ saves the choice to config.
+    function toggleView() {
+        var next = getView() === "icons" ? "exe" : "icons";
+        document.body.setAttribute("data-app-picker-view", next);
+        if (triggerAction) triggerAction("set-picker-view-" + next);
+
+        if (next === "icons" && !runningAppsHaveDetails) {
+            // Current list has no names/icons yet: fetch it again with details.
+            runningAppsLoaded = false;
+            if (triggerAction) triggerAction("get-running-apps");
+        } else {
+            var input = getInput();
+            filterAndShow(input ? input.value : "");
+        }
+    }
 
     // Get elements
     function getInput() {
@@ -172,9 +248,10 @@ function createRunningAppsDropdown(options) {
 
         var filtered = [];
         var lowerQuery = (query || "").toLowerCase();
+        var view = getView();
 
         for (var i = 0; i < runningApps.length; i++) {
-            if (lowerQuery === "" || runningApps[i].toLowerCase().indexOf(lowerQuery) !== -1) {
+            if (appMatches(runningApps[i], lowerQuery, view)) {
                 filtered.push(runningApps[i]);
             }
         }
@@ -197,17 +274,14 @@ function createRunningAppsDropdown(options) {
 
         // Build dropdown items
         for (var j = 0; j < filtered.length; j++) {
-            var item = document.createElement("div");
-            item.className = "dropdown-item";
-            item.textContent = filtered[j];
-            item.setAttribute("data-app", filtered[j]);
+            var item = buildItem(filtered[j], view);
 
             (function (appName) {
                 item.addEventListener("click", function (e) {
                     e.stopPropagation();
                     selectItem(appName);
                 });
-            })(filtered[j]);
+            })(filtered[j].exe);
 
             dropdown.appendChild(item);
         }
@@ -304,6 +378,16 @@ function createRunningAppsDropdown(options) {
             });
         }
 
+        // View toggle button (exe <-> icon + name), optional per dialog
+        var viewBtn = document.getElementById("btn-view-mode");
+        if (viewBtn) {
+            viewBtn.addEventListener("click", function (e) {
+                // Keep the document click handler below from closing the list we just redrew
+                e.stopPropagation();
+                toggleView();
+            });
+        }
+
         // Document click: Close dropdown if clicking outside
         document.addEventListener("click", function (e) {
             var input = getInput();
@@ -321,13 +405,17 @@ function createRunningAppsDropdown(options) {
         hide: hide,
         filterAndShow: filterAndShow,
         selectItem: selectItem,
+        toggleView: toggleView,
 
         // Called by C++ to set the list of running apps
         setApps: function (apps) {
             runningApps = [];
+            runningAppsHaveDetails = false;
             if (apps && apps.length) {
                 for (var i = 0; i < apps.length; i++) {
-                    runningApps.push(apps[i]);
+                    var app = normalizeApp(apps[i]);
+                    if (app.name || app.icon) runningAppsHaveDetails = true;
+                    runningApps.push(app);
                 }
             }
             runningAppsLoaded = true;
