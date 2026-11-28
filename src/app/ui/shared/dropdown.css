@@ -76,6 +76,61 @@
 }
 
 /* ============================================
+   ICON VIEW - icon + display name + exe
+   Opt-in via body[data-app-picker-view="icons"] (toggle #btn-view-mode).
+   The exe view keeps the plain .dropdown-item rules above unchanged.
+   ============================================ */
+/* Sciter-native horizontal flow: its display:flex emulation lets the text
+   column grow to its content, which defeats the ellipsis. With flow and
+   "*" units the column takes exactly the width that is left. */
+.dropdown-item.with-icon {
+    display: block;
+    flow: horizontal;
+    border-spacing: 8px;
+    padding: 5px 16px 5px 10px;
+    width: auto;  /* base rule is width:100% + padding, which overflows */
+}
+
+body[data-app-picker-view="icons"] .running-apps-dropdown {
+    max-height: 220px;
+}
+
+.dropdown-item-icon {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    margin: * 0;  /* vertically centred in the row */
+}
+
+.dropdown-item-text {
+    display: block;
+    width: *;     /* remaining width of the row */
+    min-width: 0;
+    margin: * 0;
+    overflow-x: hidden;
+}
+
+.dropdown-item-name,
+.dropdown-item-exe {
+    display: block;
+    width: *;
+    overflow-x: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown-item-exe {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+/* Toggle button shows "on" while the icon view is active */
+body[data-app-picker-view="icons"] .btn-view-mode {
+    color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* ============================================
    APP LIST - Common list styling
    ============================================ */
 .app-list {

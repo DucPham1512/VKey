@@ -69,15 +69,10 @@ bool AppOverridesDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params
                     if (!appName.empty()) {
                         removeEntry(appName);
                     }
-                } else if (action == L"get-running-apps") {
-                    auto apps = getRunningApps();
-                    sciter::value arr;
-                    for (size_t i = 0; i < apps.size(); ++i) {
-                        arr.set_item(static_cast<int>(i), sciter::value(apps[i].c_str()));
-                    }
-                    call_function("setRunningApps", arr);
                 } else if (action == L"pick-window") {
                     startWindowPicking();
+                } else if (handlePickerAction(action)) {
+                    // get-running-apps / set-picker-view-*: handled by WindowPickerDialog
                 }
 
                 el.set_value(sciter::value(L""));

@@ -648,6 +648,8 @@ add_executable(VKeyApp WIN32
     src/app/system/SubprocessRunners.cpp
     src/app/system/TsfRegistration.h
     src/app/system/TsfRegistration.cpp
+    src/app/system/RunningApps.h
+    src/app/system/RunningApps.cpp
     # output/ — IOutputInjector strategy (Sprint 2 T3)
     src/app/output/IOutputInjector.h
     src/app/output/Internal.h
@@ -1130,6 +1132,8 @@ if(WIN32)
         src/app/system/FocusOwner.cpp
         src/app/system/OutputDispatcher.cpp
         src/app/system/HeartbeatPublisher.cpp
+        tests/RunningAppsTest.cpp
+        src/app/system/RunningApps.cpp
     )
 endif()
 

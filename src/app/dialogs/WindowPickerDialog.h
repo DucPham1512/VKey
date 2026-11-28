@@ -9,6 +9,7 @@
 
 #include "SciterSubDialog.h"
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #ifndef OCR_NORMAL
@@ -18,19 +19,26 @@
 namespace NextKey {
 
 /// Base class for dialogs that let users pick windows or enumerate running apps.
-/// Provides: system-cursor crosshair picking, exe-name lookup, process enumeration.
+/// Provides: system-cursor crosshair picking, exe-name lookup, the running-apps
+/// dropdown feed (exe view or icon + name view) and the icons it shows.
 /// Subclasses must implement onWindowPicked() to handle the picked exe name.
 class WindowPickerDialog : public SciterSubDialog {
 public:
-    using SciterSubDialog::SciterSubDialog;
+    explicit WindowPickerDialog(const SubDialogConfig& config);
+
+    /// Serves vkicon://app/<exe> icon URLs, defers everything else to the base.
+    LRESULT on_load_data(LPSCN_LOAD_DATA pnmld) override;
 
 protected:
     /// Called after stopWindowPicking() when the user clicks a window.
     /// exeName is lowercase. The cursor is already restored when this is called.
     virtual void onWindowPicked(const std::wstring& exeName) = 0;
 
-    /// Enumerate non-system running processes (sorted, deduplicated). O(n log n).
-    [[nodiscard]] static std::vector<std::wstring> getRunningApps();
+    /// Handles the running-apps dropdown actions shared by every picker dialog:
+    ///   "get-running-apps"                         -> calls JS setRunningApps(...)
+    ///   "set-picker-view-icons" / "set-picker-view-exe" -> switches and saves the view
+    /// Returns true if the action was one of these.
+    bool handlePickerAction(const std::wstring& action);
 
     /// Get the lowercase exe name from a window handle. Returns "" on failure.
     [[nodiscard]] static std::wstring getExeNameFromWindow(HWND hwnd);
@@ -46,6 +54,16 @@ protected:
 
     bool isPickingWindow_ = false;
     HCURSOR savedArrowCursor_ = nullptr;
+
+private:
+    void sendRunningApps();
+    void setPickerView(bool showIcons);
+    void applyPickerViewAttribute();
+    const std::vector<BYTE>& iconPngFor(const std::wstring& exe);
+
+    bool showIcons_ = false;
+    std::unordered_map<std::wstring, std::wstring> iconSourcePaths_;    // exe -> full path
+    std::unordered_map<std::wstring, std::vector<BYTE>> iconPngCache_;  // exe -> PNG bytes
 };
 
 }  // namespace NextKey

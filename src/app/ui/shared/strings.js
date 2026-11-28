@@ -11,6 +11,7 @@ var STRINGS = {
         "delete": "- Delete",
         "application": "Application",
         "refresh_list": "Refresh list",
+        "picker_view_toggle": "Show app icons and names",
         "pick_window": "\uD83C\uDFAF Pick window",
         "excluded_apps_title": "Lock mode per app (E / V)",
         "tsf_apps_title": "TSF Apps",
