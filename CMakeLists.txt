@@ -451,16 +451,24 @@ if(VKEY_USE_RUST_ENGINE)
     target_compile_definitions(VKeyCore PUBLIC VKEY_USE_RUST_ENGINE)
 endif()
 if(NOT WIN32)
+    # ICU is mandatory off Windows: without it the canonicalizer silently
+    # degrades to ASCII-only lowercasing and skips NFC, which corrupts
+    # Vietnamese spell-exclusion and lexicon entries.
     find_package(ICU COMPONENTS uc)
-    if(ICU_FOUND)
-        target_link_libraries(VKeyCore PUBLIC ICU::uc)
-        target_compile_definitions(VKeyCore PUBLIC VKEY_HAS_ICU=1)
+    if(NOT ICU_FOUND)
+        message(FATAL_ERROR
+            "ICU (uc) not found. It is required on non-Windows builds for "
+            "Unicode NFC normalization and case folding. "
+            "On Ubuntu: sudo apt install libicu-dev")
     endif()
+    target_link_libraries(VKeyCore PUBLIC ICU::uc)
+    target_compile_definitions(VKeyCore PUBLIC VKEY_HAS_ICU=1)
 else()
     target_link_libraries(VKeyCore PUBLIC normaliz)
 endif()
 
-# TSF DLL (TIP)
+# TSF DLL (TIP) - Windows-only (Text Services Framework / COM)
+if(WIN32)
 add_library(VKeyTSF SHARED
     src/tsf/stdafx.h
     src/tsf/Globals.h
@@ -498,6 +506,7 @@ set_target_properties(VKeyTSF PROPERTIES
 if(VKEY_USE_RUST_ENGINE)
     target_compile_definitions(VKeyTSF PRIVATE VKEY_USE_RUST_ENGINE)
 endif()
+endif()  # WIN32 (VKeyTSF)
 
 # Declare the watchdog before the app so its exact binary can be hash-pinned.
 if(VKEY_BUILD_WATCHDOG)
@@ -548,8 +557,8 @@ if(WIN32)
     add_custom_target(VKeyExtensionHashes DEPENDS "${_extension_hash_header}")
 endif()
 
-# Core App (EXE) - Win32 GUI application with Sciter UI
-if(NOT VKEY_FOUNDATION_BUILD AND NOT VKEY_LITE_MODE)
+# Core App (EXE) - Win32 GUI application with Sciter UI (Windows-only)
+if(WIN32 AND NOT VKEY_FOUNDATION_BUILD AND NOT VKEY_LITE_MODE)
 add_executable(VKeyApp WIN32
     src/app/main.cpp
     src/browser_host/Registration.cpp

@@ -1,0 +1,58 @@
+name: Linux
+
+# Builds the portable libraries (VKeyEngine, VKeyCore) and runs the full test
+# suite on Ubuntu with the GPL C++ engine only. The closed-source Rust engine is
+# never used on Linux (-DVKEY_USE_RUST_ENGINE=OFF). Fcitx5 packages will be added
+# here once the addon under src/linux/fcitx5/ exists.
+
+on:
+  push:
+    branches: [Main]
+  pull_request:
+    branches: [Main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        # Public checkout: the private internal/ submodule is intentionally not fetched.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config libicu-dev
+
+      - name: Configure
+        run: >-
+          cmake -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DVKEY_USE_RUST_ENGINE=OFF
+
+      # Default target: proves every non-Windows target is skipped cleanly.
+      - name: Build (default target)
+        run: cmake --build build --parallel
+
+      - name: Build tests
+        run: cmake --build build --target VKeyTests --parallel
+
+      - name: Run tests
+        # SeqlockWriterReaderConcurrency alone takes several minutes on Linux;
+        # the per-test timeout keeps a genuine hang from eating the job budget.
+        run: ctest --test-dir build --parallel 4 --timeout 900 --output-on-failure
