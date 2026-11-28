@@ -89,6 +89,13 @@ function setRunningApps(apps) {
     }
 }
 
+// Called from C++ (icon view) once the Start menu scan finishes
+function setInstalledApps(apps) {
+    if (dropdownController) {
+        dropdownController.setInstalledApps(apps);
+    }
+}
+
 // ===== Buttons =====
 function initButtons() {
     var addBtn = document.getElementById("btn-add");
@@ -103,6 +110,14 @@ function initButtons() {
     if (pickBtn) {
         pickBtn.onclick = function () {
             triggerAction("pick-window");
+        };
+    }
+
+    // Browse for any exe (not running / no shortcut); C++ fills #app-name
+    var browseBtn = document.getElementById("btn-browse");
+    if (browseBtn) {
+        browseBtn.onclick = function () {
+            triggerAction("browse-exe");
         };
     }
 }

@@ -12,6 +12,10 @@ var STRINGS = {
         "application": "Application",
         "refresh_list": "Refresh list",
         "picker_view_toggle": "Show app icons and names",
+        "picker_section_running": "Running",
+        "picker_section_installed": "Installed",
+        "picker_maybe_launcher": "may be a launcher",
+        "picker_launcher_hint": "This may be a launcher, not the app you type into. Open the app, then pick it under Running or use Pick window.",
         "pick_window": "\uD83C\uDFAF Pick window",
         "excluded_apps_title": "Lock mode per app (E / V)",
         "tsf_apps_title": "TSF Apps",
@@ -228,6 +232,7 @@ var STRINGS = {
 
         // ── App Overrides dialog ──
         "ao.title": "App Override",
+        "ao.browse": "📁 Browse...",
         "ao.default": "Default",
         "ao.input_method": "Input method",
         "ao.encoding": "Encoding",

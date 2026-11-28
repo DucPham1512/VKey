@@ -33,6 +33,10 @@ struct RunningAppInfo {
 /// Results are cached per path for the life of the process.
 [[nodiscard]] std::wstring ResolveDisplayName(const std::wstring& path, const std::wstring& exe);
 
+/// Case-insensitive, locale-aware ordering of display names (ties: exe name).
+[[nodiscard]] bool DisplayNameLess(const std::wstring& nameA, const std::wstring& exeA,
+                                   const std::wstring& nameB, const std::wstring& exeB);
+
 /// All running processes except IsHiddenPickerProcess ones, one entry per exe.
 ///   withDetails == false: exe only, sorted by exe (the original picker behaviour).
 ///   withDetails == true:  also full path + display name, sorted by display name.

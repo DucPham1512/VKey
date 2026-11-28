@@ -11,10 +11,15 @@
 #include <ShlObj.h>
 #include <cwchar>
 #include <cwctype>
+#include <memory>
+#include <thread>
 
 namespace NextKey {
 
 namespace {
+
+// Posted by the installed-apps worker; lParam owns a heap std::vector<InstalledAppInfo>.
+constexpr UINT WM_PICKER_INSTALLED_APPS = WM_APP + 21;
 
 constexpr wchar_t kIconScheme[] = L"vkicon://app/";
 constexpr size_t kIconSchemeLen = (sizeof(kIconScheme) / sizeof(wchar_t)) - 1;
@@ -193,6 +198,48 @@ void WindowPickerDialog::sendRunningApps() {
         arr.set_item(static_cast<int>(i), item);
     }
     call_function("setRunningApps", arr);
+
+    if (showIcons_) {
+        if (installedState_ == InstalledState::Ready) {
+            sendInstalledApps();
+        } else {
+            requestInstalledApps();
+        }
+    }
+}
+
+void WindowPickerDialog::requestInstalledApps() {
+    if (installedState_ != InstalledState::NotLoaded) return;
+    installedState_ = InstalledState::Loading;
+
+    // Reading every Start menu shortcut takes long enough to stall the dialog,
+    // so it runs on a worker; the result comes back as WM_PICKER_INSTALLED_APPS.
+    // Detached: subdialogs end with ExitProcess, and a late post to a destroyed
+    // window just fails (the vector is freed below).
+    const HWND hwnd = get_hwnd();
+    std::thread([hwnd] {
+        auto apps = std::make_unique<std::vector<InstalledAppInfo>>(EnumerateInstalledApps());
+        if (PostMessageW(hwnd, WM_PICKER_INSTALLED_APPS, 0, reinterpret_cast<LPARAM>(apps.get()))) {
+            apps.release();  // ownership passed to the UI thread
+        }
+    }).detach();
+}
+
+void WindowPickerDialog::sendInstalledApps() {
+    sciter::value arr;
+    for (size_t i = 0; i < installedApps_.size(); ++i) {
+        const auto& app = installedApps_[i];
+        // A running instance's path (set by sendRunningApps) wins for the icon.
+        iconSourcePaths_.try_emplace(app.exe, app.fullPath);
+        const std::wstring iconUrl = std::wstring(kIconScheme) + app.exe;
+        sciter::value item = sciter::value::make_map();
+        item.set_item(sciter::value("exe"), sciter::value(app.exe.c_str()));
+        item.set_item(sciter::value("name"), sciter::value(app.displayName.c_str()));
+        item.set_item(sciter::value("icon"), sciter::value(iconUrl.c_str()));
+        item.set_item(sciter::value("launcher"), sciter::value(app.likelyLauncher));
+        arr.set_item(static_cast<int>(i), item);
+    }
+    call_function("setInstalledApps", arr);
 }
 
 void WindowPickerDialog::setPickerView(bool showIcons) {
@@ -277,6 +324,16 @@ void WindowPickerDialog::stopWindowPicking() {
 
 LRESULT WindowPickerDialog::onCustomMessage(HWND hwnd, UINT msg,
                                              WPARAM wParam, LPARAM lParam) {
+    // Installed-apps worker finished (see requestInstalledApps)
+    if (msg == WM_PICKER_INSTALLED_APPS) {
+        std::unique_ptr<std::vector<InstalledAppInfo>> apps(
+            reinterpret_cast<std::vector<InstalledAppInfo>*>(lParam));
+        if (apps) installedApps_ = std::move(*apps);
+        installedState_ = InstalledState::Ready;
+        if (showIcons_) sendInstalledApps();
+        return 0;
+    }
+
     // Window Picker: show crosshair cursor continuously
     if (msg == WM_SETCURSOR && isPickingWindow_) {
         SetCursor(LoadCursor(nullptr, IDC_CROSS));
