@@ -134,23 +134,29 @@ function createRunningAppsDropdown(options) {
     var runningApps = [];          // normalized: { exe, name, icon }
     var runningAppsLoaded = false;
     var runningAppsHaveDetails = false;  // true when C++ sent names + icons
+    var installedApps = [];        // icon view only: Start menu apps { exe, name, icon, launcher }
     var highlightedIndex = -1;
     var skipNextFocus = false;
+
+    function tr(key, fallback) {
+        return (typeof t === "function" && t(key)) || fallback;
+    }
 
     // View mode lives on <body data-app-picker-view="exe|icons"> (set by C++ from config)
     function getView() {
         return document.body.getAttribute("data-app-picker-view") === "icons" ? "icons" : "exe";
     }
 
-    // C++ sends plain exe strings (exe view) or { exe, name, icon } objects (icon view)
+    // C++ sends plain exe strings (exe view) or { exe, name, icon[, launcher] } objects (icon view)
     function normalizeApp(app) {
         if (typeof app === "string") {
-            return { exe: app, name: "", icon: "" };
+            return { exe: app, name: "", icon: "", launcher: false };
         }
         return {
             exe: String(app.exe || ""),
             name: String(app.name || ""),
-            icon: String(app.icon || "")
+            icon: String(app.icon || ""),
+            launcher: !!app.launcher
         };
     }
 
@@ -191,6 +197,16 @@ function createRunningAppsDropdown(options) {
         exe.className = "dropdown-item-exe";
         exe.textContent = app.exe;
         text.appendChild(exe);
+
+        // Installed shortcut whose exe looks like a launcher/updater: warn, since
+        // the app the user types into is often a different process.
+        if (app.launcher) {
+            item.classList.add("maybe-launcher");
+            exe.textContent = app.exe + " · " + tr("picker_maybe_launcher", "có thể là trình khởi chạy");
+            item.setAttribute("title", tr("picker_launcher_hint",
+                "Đây có thể là trình khởi chạy, không phải ứng dụng bạn gõ phím. " +
+                "Hãy mở ứng dụng rồi chọn nó trong mục Đang chạy hoặc dùng Chọn cửa sổ."));
+        }
 
         item.appendChild(text);
         return item;
@@ -247,6 +263,7 @@ function createRunningAppsDropdown(options) {
         highlightedIndex = -1;
 
         var filtered = [];
+        var filteredInstalled = [];
         var lowerQuery = (query || "").toLowerCase();
         var view = getView();
 
@@ -256,9 +273,25 @@ function createRunningAppsDropdown(options) {
             }
         }
 
+        // Icon view also lists installed apps that are not running. A running
+        // exe is shown only once, under Running: that is the process which
+        // really receives the keystrokes (a launcher's child, for example).
+        if (view === "icons" && installedApps.length > 0) {
+            var runningSet = {};
+            for (var r = 0; r < runningApps.length; r++) runningSet[runningApps[r].exe] = true;
+            for (var k = 0; k < installedApps.length; k++) {
+                var inst = installedApps[k];
+                if (!runningSet[inst.exe] && appMatches(inst, lowerQuery, view)) {
+                    filteredInstalled.push(inst);
+                }
+            }
+        }
+        var nothingListed = runningApps.length === 0 &&
+            (view !== "icons" || installedApps.length === 0);
+
         // Show message if no apps
-        if (filtered.length === 0) {
-            if (runningAppsLoaded && runningApps.length === 0) {
+        if (filtered.length === 0 && filteredInstalled.length === 0) {
+            if (runningAppsLoaded && nothingListed) {
                 var msg = (typeof t === "function" && t("no_apps_found")) || "Không tìm thấy ứng dụng nào";
                 dropdown.innerHTML = '<div class="dropdown-empty">' + msg + '</div>';
             } else if (query !== "") {
@@ -272,21 +305,40 @@ function createRunningAppsDropdown(options) {
             return;
         }
 
-        // Build dropdown items
-        for (var j = 0; j < filtered.length; j++) {
-            var item = buildItem(filtered[j], view);
+        // Build dropdown items (section headers only when both kinds are listed)
+        var withSections = filteredInstalled.length > 0;
+        if (withSections && filtered.length > 0) {
+            appendSection(dropdown, tr("picker_section_running", "Đang chạy"));
+        }
+        appendItems(dropdown, filtered, view);
+        if (withSections) {
+            appendSection(dropdown, tr("picker_section_installed", "Đã cài đặt"));
+            appendItems(dropdown, filteredInstalled, view);
+        }
+
+        show();
+    }
+
+    function appendSection(dropdown, label) {
+        var header = document.createElement("div");
+        header.className = "dropdown-section";
+        header.textContent = label;
+        dropdown.appendChild(header);
+    }
+
+    function appendItems(dropdown, apps, view) {
+        for (var j = 0; j < apps.length; j++) {
+            var item = buildItem(apps[j], view);
 
             (function (appName) {
                 item.addEventListener("click", function (e) {
                     e.stopPropagation();
                     selectItem(appName);
                 });
-            })(filtered[j].exe);
+            })(apps[j].exe);
 
             dropdown.appendChild(item);
         }
-
-        show();
     }
 
     // Select an item from dropdown
@@ -422,6 +474,22 @@ function createRunningAppsDropdown(options) {
             var input = getInput();
             if (input) {
                 filterAndShow(input.value);
+            }
+        },
+
+        // Called by C++ (icon view) when the Start menu scan finishes. Arrives after
+        // the running list, so only redraw if the user still has the list open.
+        setInstalledApps: function (apps) {
+            installedApps = [];
+            if (apps && apps.length) {
+                for (var i = 0; i < apps.length; i++) {
+                    installedApps.push(normalizeApp(apps[i]));
+                }
+            }
+            var dropdown = getDropdown();
+            if (dropdown && dropdown.classList.contains("visible") && getView() === "icons") {
+                var input = getInput();
+                filterAndShow(input ? input.value : "");
             }
         },
 

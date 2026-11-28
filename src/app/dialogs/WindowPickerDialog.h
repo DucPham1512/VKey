@@ -8,6 +8,7 @@
 #pragma once
 
 #include "SciterSubDialog.h"
+#include "system/InstalledApps.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -56,12 +57,19 @@ protected:
     HCURSOR savedArrowCursor_ = nullptr;
 
 private:
+    enum class InstalledState { NotLoaded, Loading, Ready };
+
     void sendRunningApps();
+    void sendInstalledApps();
+    void requestInstalledApps();
     void setPickerView(bool showIcons);
     void applyPickerViewAttribute();
     const std::vector<BYTE>& iconPngFor(const std::wstring& exe);
 
     bool showIcons_ = false;
+    // Installed (Start menu) apps: icon view only, scanned once per dialog on a worker thread.
+    InstalledState installedState_ = InstalledState::NotLoaded;
+    std::vector<InstalledAppInfo> installedApps_;
     std::unordered_map<std::wstring, std::wstring> iconSourcePaths_;    // exe -> full path
     std::unordered_map<std::wstring, std::vector<BYTE>> iconPngCache_;  // exe -> PNG bytes
 };

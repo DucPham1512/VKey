@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "AppOverridesDialog.h"
+#include "DialogUtils.h"
 #include "helpers/AppHelpers.h"
 #include "sciter-x-dom.hpp"
 
@@ -71,6 +72,17 @@ bool AppOverridesDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params
                     }
                 } else if (action == L"pick-window") {
                     startWindowPicking();
+                } else if (action == L"browse-exe") {
+                    // Any exe on disk (apps that aren't running or have no shortcut).
+                    // Only fills the input; the user still picks options and clicks Add.
+                    std::wstring picked = ShowOpenFileDialogW(
+                        get_hwnd(),
+                        L"Ứng dụng (*.exe)\0*.exe\0Tất cả (*.*)\0*.*\0",
+                        L"exe");
+                    if (!picked.empty()) {
+                        const size_t slash = picked.find_last_of(L"\\/");
+                        onWindowPicked(ToLowerAscii(slash == std::wstring::npos ? picked : picked.substr(slash + 1)));
+                    }
                 } else if (handlePickerAction(action)) {
                     // get-running-apps / set-picker-view-*: handled by WindowPickerDialog
                 }

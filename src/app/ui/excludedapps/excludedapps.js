@@ -132,6 +132,13 @@ function setRunningApps(apps) {
     }
 }
 
+// Called from C++ (icon view) once the Start menu scan finishes
+function setInstalledApps(apps) {
+    if (dropdownController) {
+        dropdownController.setInstalledApps(apps);
+    }
+}
+
 function onAddManual() {
     var nameField = document.getElementById("app-name");
 

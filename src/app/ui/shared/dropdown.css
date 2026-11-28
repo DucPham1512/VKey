@@ -124,6 +124,22 @@ body[data-app-picker-view="icons"] .running-apps-dropdown {
     color: var(--text-muted);
 }
 
+/* "Running" / "Installed" headers (icon view, when installed apps are listed) */
+.dropdown-section {
+    padding: 6px 10px 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-card-solid-dark);
+    border-bottom: 1px solid var(--border-row-light);
+    cursor: default;
+}
+
+/* Installed shortcut whose exe looks like a launcher (tooltip explains) */
+.dropdown-item.maybe-launcher .dropdown-item-exe {
+    color: var(--color-warning);
+}
+
 /* Toggle button shows "on" while the icon view is active */
 body[data-app-picker-view="icons"] .btn-view-mode {
     color: var(--color-primary);

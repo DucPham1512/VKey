@@ -47,19 +47,20 @@ std::wstring QueryProcessImagePath(DWORD pid) {
     return path;
 }
 
-/// Case-insensitive, locale-aware ordering (so Vietnamese names sort sensibly).
-bool DisplayLess(const RunningAppInfo& a, const RunningAppInfo& b) {
+}  // namespace
+
+bool DisplayNameLess(const std::wstring& nameA, const std::wstring& exeA,
+                     const std::wstring& nameB, const std::wstring& exeB) {
+    // Locale-aware so Vietnamese names sort sensibly.
     const int r = CompareStringEx(LOCALE_NAME_USER_DEFAULT,
                                   LINGUISTIC_IGNORECASE | SORT_DIGITSASNUMBERS,
-                                  a.displayName.c_str(), static_cast<int>(a.displayName.size()),
-                                  b.displayName.c_str(), static_cast<int>(b.displayName.size()),
+                                  nameA.c_str(), static_cast<int>(nameA.size()),
+                                  nameB.c_str(), static_cast<int>(nameB.size()),
                                   nullptr, nullptr, 0);
     if (r == CSTR_LESS_THAN) return true;
     if (r == CSTR_GREATER_THAN) return false;
-    return a.exe < b.exe;
+    return exeA < exeB;
 }
-
-}  // namespace
 
 bool IsHiddenPickerProcess(const std::wstring& lowerExe) {
     return lowerExe == L"system" || lowerExe == L"system idle process" ||
@@ -177,7 +178,9 @@ std::vector<RunningAppInfo> EnumerateRunningApps(bool withDetails) {
         for (auto& app : apps) {
             app.displayName = ResolveDisplayName(app.fullPath, app.exe);
         }
-        std::sort(apps.begin(), apps.end(), DisplayLess);
+        std::sort(apps.begin(), apps.end(), [](const RunningAppInfo& a, const RunningAppInfo& b) {
+            return DisplayNameLess(a.displayName, a.exe, b.displayName, b.exe);
+        });
     } else {
         std::sort(apps.begin(), apps.end(),
                   [](const RunningAppInfo& a, const RunningAppInfo& b) { return a.exe < b.exe; });
